@@ -1,6 +1,8 @@
 name: Stable release macOS qualification
 
 on:
+  push:
+    branches: [claude/qualify-bun-v1.4.5-macos-20261202]
   workflow_dispatch:
     inputs:
       artifact_id:
@@ -46,7 +48,7 @@ jobs:
         if: matrix.name == 'candidate'
         env:
           GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          ARTIFACT_ID: ${{ inputs.artifact_id || '15666649277' }}
         run: |
           python3 - <<'PY'
           import json,os,subprocess
@@ -59,7 +61,7 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         if: matrix.name == 'candidate'
         with:
-          artifact-ids: ${{ inputs.artifact_id }}
+          artifact-ids: ${{ inputs.artifact_id || '15666649277' }}
           run-id: 46994431494
           github-token: ${{ github.token }}
           path: bundle
