@@ -75,13 +75,17 @@ jobs:
           mkdir -p ../results
           env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > ../results/identity.json
           env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -e 'if(Bun.revision!==process.env.SOURCE_SHA)throw new Error("source identity mismatch"); if(!require("bun:internal-for-testing").isASANEnabled())throw new Error("ASAN disabled")'
+          cp build/debug/bun-debug ../results/bun-asan
+          cmp build/debug/bun-debug ../results/bun-asan
       - name: Run every selected file with no public network
         run: |
-          sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING=1 ASAN_SYMBOLIZER_PATH="$4/bin/llvm-symbolizer" python3 "$5/controller/scripts/openclaw-ci/stable-qualification.py" "$5/tests" "$5/controller/scripts/openclaw-ci/stable-qualification.json" "$5/source/build/debug/bun-debug" "$5/results/tests.json"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE"
+          sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING=1 ASAN_SYMBOLIZER_PATH="$4/bin/llvm-symbolizer" python3 "$5/controller/scripts/openclaw-ci/stable-qualification.py" "$5/tests" "$5/controller/scripts/openclaw-ci/stable-qualification.json" "$5/results/bun-asan" "$5/results/tests.json"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
           name: stable-sanitizer-${{ matrix.name }}-${{ matrix.sha }}
-          path: results/
+          path: |
+            results/*.json
+            results/*.log
           retention-days: 30
           if-no-files-found: warn
