@@ -1,0 +1,87 @@
+name: Stable release sanitizer qualification
+
+on:
+  push:
+    branches: [claude/qualify-bun-v1.4.5-sanitizer-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sanitizer:
+    name: Linux x64 ASAN (${{ matrix.name }})
+    runs-on: blacksmith-32vcpu-ubuntu-2404
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: candidate
+            sha: d0b03aa8dc273d1bc2e0419700e98fa0f4b52bba
+          - name: baseline
+            sha: 9debcc4b9db331d8ea8be404754baf1ffd0c7175
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+      BUN_BUILD_CACHE_DIR: ${{ github.workspace }}/.cache/stable-qualification
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+          sparse-checkout: scripts/openclaw-ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d0b03aa8dc273d1bc2e0419700e98fa0f4b52bba
+          path: tests
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./source/.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+      - name: Read toolchain pins
+        id: pins
+        working-directory: source
+        run: |
+          bun -e 'import { locations, pins } from "./scripts/build/ci-images/spec.ts"; console.log(`llvm-directory=${locations.llvm}\nnode=${pins.nodejs.version}\nrust=${pins.rust.channel}`)' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+      - name: Install native build tools
+        working-directory: source
+        env:
+          LLVM_DIRECTORY: ${{ steps.pins.outputs.llvm-directory }}
+          RUST_TOOLCHAIN: ${{ steps.pins.outputs.rust }}
+          GITHUB_SHA: ${{ matrix.sha }}
+        run: bash scripts/openclaw-ci/install-linux-toolchain.sh
+      - name: Install source and test dependencies
+        run: |
+          (cd source && bun install --frozen-lockfile)
+          (cd tests && bun install --frozen-lockfile)
+          (cd tests/test && bun install --frozen-lockfile)
+      - name: Build exact debug and ASAN source
+        working-directory: source
+        env:
+          SOURCE_SHA: ${{ matrix.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test -z "$(git status --porcelain)"
+          bun bd -j12 -k0
+          mkdir -p ../results
+          bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > ../results/identity.json
+          SOURCE_SHA="$SOURCE_SHA" bun bd -e 'if(Bun.revision!==process.env.SOURCE_SHA)throw new Error("source identity mismatch"); if(!require("bun:internal-for-testing").isASANEnabled())throw new Error("ASAN disabled")'
+      - name: Run every selected file with no public network
+        run: |
+          sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING=1 ASAN_SYMBOLIZER_PATH="$4/bin/llvm-symbolizer" python3 "$5/controller/scripts/openclaw-ci/stable-qualification.py" "$5/tests" "$5/controller/scripts/openclaw-ci/stable-qualification.json" "$5/source/build/debug/bun-debug" "$5/results/tests.json"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: stable-sanitizer-${{ matrix.name }}-${{ matrix.sha }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: warn
