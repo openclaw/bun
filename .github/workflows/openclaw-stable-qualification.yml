@@ -73,8 +73,8 @@ jobs:
           test -z "$(git status --porcelain)"
           bun bd -j12 -k0
           mkdir -p ../results
-          bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > ../results/identity.json
-          SOURCE_SHA="$SOURCE_SHA" bun bd -e 'if(Bun.revision!==process.env.SOURCE_SHA)throw new Error("source identity mismatch"); if(!require("bun:internal-for-testing").isASANEnabled())throw new Error("ASAN disabled")'
+          env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > ../results/identity.json
+          env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -e 'if(Bun.revision!==process.env.SOURCE_SHA)throw new Error("source identity mismatch"); if(!require("bun:internal-for-testing").isASANEnabled())throw new Error("ASAN disabled")'
       - name: Run every selected file with no public network
         run: |
           sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING=1 ASAN_SYMBOLIZER_PATH="$4/bin/llvm-symbolizer" python3 "$5/controller/scripts/openclaw-ci/stable-qualification.py" "$5/tests" "$5/controller/scripts/openclaw-ci/stable-qualification.json" "$5/source/build/debug/bun-debug" "$5/results/tests.json"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE"
