@@ -1,0 +1,97 @@
+name: Stable release macOS qualification
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Immutable Darwin ARM64 bundle from native run 46994431494
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  macos:
+    name: macOS ARM64 (${{ matrix.name }})
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [candidate, baseline]
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+      EXPECTED_CANDIDATE: 32787e9bc80a08b452e32c1cce7d0763e8883b73
+      EXPECTED_BASELINE: 9debcc4b9db331d8ea8be404754baf1ffd0c7175
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+          sparse-checkout: scripts/openclaw-ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 32787e9bc80a08b452e32c1cce7d0763e8883b73
+          path: tests
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./tests/.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - name: Verify candidate artifact identity
+        if: matrix.name == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          a=json.loads(subprocess.check_output(['gh','api','repos/openclaw/bun/actions/artifacts/'+os.environ['ARTIFACT_ID']]))
+          assert not a['expired']
+          assert a['name']=='bun-darwin-arm64-'+os.environ['EXPECTED_CANDIDATE']+'-attempt1'
+          assert a['workflow_run']['id']==46994431494
+          assert a['workflow_run']['head_sha']==os.environ['EXPECTED_CANDIDATE']
+          PY
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        if: matrix.name == 'candidate'
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          run-id: 46994431494
+          github-token: ${{ github.token }}
+          path: bundle
+      - name: Unpack exact candidate
+        if: matrix.name == 'candidate'
+        run: |
+          test "$(cat bundle/commit.txt)" = "$EXPECTED_CANDIDATE"
+          (cd bundle && shasum -a 256 -c SHA256SUMS)
+          mkdir -p bin results
+          tar -xzf bundle/bun-darwin-arm64.tar.gz -C bin
+          test "$(bin/bun -e 'process.stdout.write(Bun.revision)')" = "$EXPECTED_CANDIDATE"
+      - name: Download verified published baseline
+        if: matrix.name == 'baseline'
+        run: |
+          python3 controller/scripts/openclaw-ci/github-release-asset.py openclaw/bun openclaw-v1.4.4-20261115-9debcc4b9d-webkit-3357f9d63e bun-darwin-aarch64.zip baseline.zip 22050f464255e7344d6e5499f331e23bf23f2f4109150fb8c7e505e54a8548ea 56696366
+          mkdir -p bin results baseline
+          unzip -q baseline.zip -d baseline
+          cp baseline/bun-darwin-aarch64/bun bin/bun
+          test "$(bin/bun -e 'process.stdout.write(Bun.revision)')" = "$EXPECTED_BASELINE"
+      - name: Install test dependencies and record identity
+        run: |
+          (cd tests && bun install --frozen-lockfile)
+          (cd tests/test && bun install --frozen-lockfile)
+          bin/bun -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > results/identity.json
+          shasum -a 256 bin/bun > results/binary.sha256
+      - name: Run every selected file with no public network
+        run: |
+          /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network-outbound (remote ip)) (allow network-outbound (remote ip "localhost:*"))' python3 controller/scripts/openclaw-ci/stable-qualification.py "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/controller/scripts/openclaw-ci/stable-qualification.json" "$GITHUB_WORKSPACE/bin/bun" "$GITHUB_WORKSPACE/results/tests.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: stable-macos-${{ matrix.name }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: error
