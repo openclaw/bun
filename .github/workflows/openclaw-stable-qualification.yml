@@ -70,6 +70,7 @@ jobs:
         working-directory: source
         env:
           SOURCE_SHA: ${{ matrix.sha }}
+          GITHUB_SHA: ${{ matrix.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test -z "$(git status --porcelain)"
