@@ -1606,7 +1606,8 @@ impl Kqueue {
             | NOTE::LINK
             | NOTE::REVOKE;
         kev.udata = generation as _;
-        if let Err(err) = sys::kevent(kq, &[kev], &mut [], None) {
+        // SAFETY: the reader treats udata as a generation number, never as a pointer.
+        if let Err(err) = unsafe { sys::kevent(kq, &[kev], &mut [], None) } {
             // Registration failed (ENOMEM/EINVAL on a bad fd, etc.). Don't leave a
             // dead entry in the map that will never deliver events.
             fd.close();
@@ -1646,7 +1647,8 @@ impl Kqueue {
         // SAFETY: kevent is POD; uninitialized array filled by kernel before read.
         let mut events: [libc::kevent; 128] = bun_core::ffi::zeroed();
         while running.load(Ordering::Acquire) {
-            let count = match sys::kevent(kq, &[], &mut events, None) {
+            // SAFETY: this submits no changes; returned udata is checked against the entry generation.
+            let count = match unsafe { sys::kevent(kq, &[], &mut events, None) } {
                 Ok(n) => n,
                 Err(err) => {
                     // `sys::kevent` retried EINTR; anything else is fatal, as in
