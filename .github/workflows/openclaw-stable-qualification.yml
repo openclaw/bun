@@ -17,11 +17,13 @@ jobs:
       matrix:
         include:
           - name: candidate
-            sha: d0b03aa8dc273d1bc2e0419700e98fa0f4b52bba
+            sha: 32787e9bc80a08b452e32c1cce7d0763e8883b73
           - name: baseline
-            sha: 9debcc4b9db331d8ea8be404754baf1ffd0c7175
+            sha: a35c8b7dee4d5cf9b5cfdbbd015aee4d048a15a5
     env:
       PUPPETEER_SKIP_DOWNLOAD: "1"
+      BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING: "1"
+      BUN_GARBAGE_COLLECTOR_LEVEL: "0"
       BUN_BUILD_CACHE_DIR: ${{ github.workspace }}/.cache/stable-qualification
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -37,7 +39,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d0b03aa8dc273d1bc2e0419700e98fa0f4b52bba
+          ref: 32787e9bc80a08b452e32c1cce7d0763e8883b73
           path: tests
           persist-credentials: false
           fetch-depth: 0

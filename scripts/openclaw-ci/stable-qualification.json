@@ -3,6 +3,8 @@
   "files": [
     "test/bundler/compile-node-compile-cache.test.ts",
     "test/bundler/transpiler/runtime-transpiler.test.ts",
+    "test/cli/install/redacted-config-logs.test.ts",
+    "test/internal/source-lints/ci-images.test.ts",
     "test/js/bun/http/async-iterator-stream.test.ts",
     "test/js/bun/http/bun-connect-x509.test.ts",
     "test/js/bun/http/bun-listen-connect-args.test.ts",
