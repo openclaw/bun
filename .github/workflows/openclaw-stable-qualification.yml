@@ -74,6 +74,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           test -z "$(git status --porcelain)"
+          unset BUILDKITE_COMMIT GIT_SHA
+          export GITHUB_SHA="$SOURCE_SHA"
           bun bd -j12 -k0
           mkdir -p ../results
           env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > ../results/identity.json
