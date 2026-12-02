@@ -802,7 +802,6 @@ void JSDatabaseSync::sweepOrphanedSessions()
 
 bool JSDatabaseSync::open(JSGlobalObject* globalObject, ThrowScope& scope)
 {
-    auto& vm = getVM(globalObject);
     // m_deferredClose: close() from inside a UDF/authorizer stashed the old
     // handle and its close_v2 runs when the outermost BusyScope unwinds.
     // Opening now would orphan that handle (a second close overwrites the
