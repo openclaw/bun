@@ -75,8 +75,17 @@ jobs:
           test "$(bin/bun -e 'process.stdout.write(Bun.revision)')" = "$EXPECTED_CANDIDATE"
       - name: Download verified published baseline
         if: matrix.name == 'baseline'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 controller/scripts/openclaw-ci/github-release-asset.py openclaw/bun openclaw-v1.4.4-20261115-9debcc4b9d-webkit-3357f9d63e bun-darwin-aarch64.zip baseline.zip 22050f464255e7344d6e5499f331e23bf23f2f4109150fb8c7e505e54a8548ea 56696366
+          gh release download openclaw-v1.4.4-20261115-9debcc4b9d-webkit-3357f9d63e --repo openclaw/bun --pattern bun-darwin-aarch64.zip --output baseline.zip
+          python3 - <<'PYVERIFY'
+          from pathlib import Path
+          import hashlib
+          data=Path('baseline.zip').read_bytes()
+          assert len(data)==56696366
+          assert hashlib.sha256(data).hexdigest()=='22050f464255e7344d6e5499f331e23bf23f2f4109150fb8c7e505e54a8548ea'
+          PYVERIFY
           mkdir -p bin results baseline
           unzip -q baseline.zip -d baseline
           cp baseline/bun-darwin-aarch64/bun bin/bun
