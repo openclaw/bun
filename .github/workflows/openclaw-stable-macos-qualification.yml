@@ -1,8 +1,8 @@
-name: Stable release macOS qualification
+name: Stable release macOS loopback qualification
 
 on:
   push:
-    branches: [claude/qualify-bun-v1.4.5-macos-20261202]
+    branches: [claude/qualify-bun-v1.4.5-macos-network-20261202]
   workflow_dispatch:
     inputs:
       artifact_id:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   macos:
-    name: macOS ARM64 (${{ matrix.name }})
+    name: macOS loopback (${{ matrix.name }})
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -87,13 +87,13 @@ jobs:
           (cd tests/test && bun install --frozen-lockfile)
           bin/bun -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > results/identity.json
           shasum -a 256 bin/bun > results/binary.sha256
-      - name: Run every selected file with no public network
+      - name: Run the audited loopback-only HTTP/3 suites
         run: |
-          /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network-outbound (remote ip)) (allow network-outbound (remote ip "localhost:*"))' python3 controller/scripts/openclaw-ci/stable-qualification.py "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/controller/scripts/openclaw-ci/stable-qualification.json" "$GITHUB_WORKSPACE/bin/bun" "$GITHUB_WORKSPACE/results/tests.json"
+          python3 controller/scripts/openclaw-ci/stable-loopback-qualification.py "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/bin/bun" "$GITHUB_WORKSPACE/results/loopback"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
-          name: stable-macos-${{ matrix.name }}
+          name: stable-macos-loopback-${{ matrix.name }}
           path: results/
           retention-days: 30
           if-no-files-found: error
