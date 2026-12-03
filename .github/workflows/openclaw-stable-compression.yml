@@ -1,0 +1,89 @@
+name: Stable compression ASAN comparison
+
+on:
+  push:
+    branches: [claude/qualify-bun-v1.4.5-compression-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compression:
+    runs-on: blacksmith-32vcpu-ubuntu-2404
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "1"
+      BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING: "1"
+      BUN_GARBAGE_COLLECTOR_LEVEL: "0"
+      BUN_BUILD_CACHE_DIR: ${{ github.workspace }}/.cache/stable-qualification
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+          sparse-checkout: scripts/openclaw-ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 32787e9bc80a08b452e32c1cce7d0763e8883b73
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: a35c8b7dee4d5cf9b5cfdbbd015aee4d048a15a5
+          path: baseline
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./source/.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+      - name: Read toolchain pins
+        id: pins
+        working-directory: source
+        run: |
+          bun -e 'import { locations, pins } from "./scripts/build/ci-images/spec.ts"; console.log(`llvm-directory=${locations.llvm}\nnode=${pins.nodejs.version}\nrust=${pins.rust.channel}`)' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: ${{ steps.pins.outputs.node }}
+      - name: Install native build tools
+        working-directory: source
+        env:
+          LLVM_DIRECTORY: ${{ steps.pins.outputs.llvm-directory }}
+          RUST_TOOLCHAIN: ${{ steps.pins.outputs.rust }}
+        run: bash scripts/openclaw-ci/install-linux-toolchain.sh
+      - name: Install source and test dependencies
+        run: |
+          (cd source && bun install --frozen-lockfile)
+          (cd source/test && bun install --frozen-lockfile)
+          (cd baseline && bun install --frozen-lockfile)
+      - name: Build both exact ASAN sources
+        run: |
+          mkdir -p results
+          for version in baseline candidate; do
+            if [[ "$version" == baseline ]]; then directory=baseline; expected=a35c8b7dee4d5cf9b5cfdbbd015aee4d048a15a5; else directory=source; expected=32787e9bc80a08b452e32c1cce7d0763e8883b73; fi
+            (
+              cd "$directory"
+              test "$(git rev-parse HEAD)" = "$expected"
+              test -z "$(git status --porcelain)"
+              unset BUILDKITE_COMMIT GIT_SHA
+              export GITHUB_SHA="$expected" SOURCE_SHA="$expected"
+              bun bd -j12 -k0
+              env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -p 'JSON.stringify({revision:Bun.revision,versions:process.versions})' > "../results/identity-$version.json"
+              env -u CI -u GITHUB_ACTIONS -u BUILDKITE bun bd -e 'if(Bun.revision!==process.env.SOURCE_SHA)throw new Error("source identity mismatch"); if(!require("bun:internal-for-testing").isASANEnabled())throw new Error("ASAN disabled")'
+              cp build/debug/bun-debug "../results/bun-asan-$version"
+              cmp build/debug/bun-debug "../results/bun-asan-$version"
+            )
+          done
+      - name: Run alternating unchanged compression suites
+        run: |
+          sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_FEATURE_FLAG_INTERNAL_FOR_TESTING=1 ASAN_SYMBOLIZER_PATH="$4/bin/llvm-symbolizer" python3 "$5/controller/scripts/openclaw-ci/stable-compression-control.py" "$5"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: stable-compression-asan
+          path: |
+            results/*.json
+            results/compression/*.json
+            results/compression/*.log
+          retention-days: 30
+          if-no-files-found: error
