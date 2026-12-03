@@ -1,0 +1,62 @@
+name: Stable Zstandard MemorySanitizer qualification
+
+on:
+  push:
+    branches: [claude/qualify-bun-v1.4.5-zstd-msan-20261202]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zstd:
+    name: Zstandard MSAN (${{ matrix.version }})
+    runs-on: blacksmith-32vcpu-ubuntu-2404
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+      - uses: ./controller/.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+      - name: Read toolchain pins
+        id: pins
+        working-directory: controller
+        run: |
+          bun -e 'import { locations, pins } from "./scripts/build/ci-images/spec.ts"; console.log(`llvm-directory=${locations.llvm}\nrust=${pins.rust.channel}`)' >> "$GITHUB_OUTPUT"
+      - name: Install native build tools
+        working-directory: controller
+        env:
+          LLVM_DIRECTORY: ${{ steps.pins.outputs.llvm-directory }}
+          RUST_TOOLCHAIN: ${{ steps.pins.outputs.rust }}
+        run: bash scripts/openclaw-ci/install-linux-toolchain.sh
+      - name: Verify source and seed corpora
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.version }}
+        run: python3 controller/scripts/openclaw-ci/stable-zstd-qualification.py prepare "$VERSION" "$GITHUB_WORKSPACE"
+      - name: Build upstream decompression fuzz harnesses
+        env:
+          VERSION: ${{ matrix.version }}
+        run: python3 controller/scripts/openclaw-ci/stable-zstd-qualification.py build "$VERSION" "$GITHUB_WORKSPACE"
+      - name: Replay corpora and fuzz without public network
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          sudo unshare --net -- bash -c 'ip link set lo up; exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" LANG=C.UTF-8 BUN_TOOLCHAIN_LLVM="$4" python3 "$5/controller/scripts/openclaw-ci/stable-zstd-qualification.py" run "$6" "$5"' -- "$(id -un)" "$HOME" "$PATH" "$BUN_TOOLCHAIN_LLVM" "$GITHUB_WORKSPACE" "$VERSION"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: stable-zstd-msan-${{ matrix.version }}
+          path: |
+            results/*.json
+            results/*.log
+            results/**/*.log
+            results/**/crashes/*
+          retention-days: 30
+          if-no-files-found: error

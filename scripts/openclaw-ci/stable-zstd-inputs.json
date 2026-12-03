@@ -1,0 +1,35 @@
+{
+  "zstd": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+  "files": [
+    {
+      "name": "block_decompress_seed_corpus.zip",
+      "size": 985271,
+      "sha256": "f9586c9779e39fa5b54dcfd0ea4448e69e44e74bdcff1a19f2315bb3f51f62bd"
+    },
+    {
+      "name": "dictionary_decompress_seed_corpus.zip",
+      "size": 117184521,
+      "sha256": "4165df80490877b9b8f32dc0460d49896a362e192369cdc77ad1a0fd54e263e8"
+    },
+    {
+      "name": "huf_decompress_seed_corpus.zip",
+      "size": 161669,
+      "sha256": "115214d0a8f53e72ec29ee2441b448ea05b9ceca1978a326815f3894f0a2e56b"
+    },
+    {
+      "name": "simple_decompress_seed_corpus.zip",
+      "size": 20811769,
+      "sha256": "0fdfe2fe5717ec09202a88d16c37b2abc5aaaa8c2cacaa4127bd9949369d8181"
+    },
+    {
+      "name": "source.tar.gz",
+      "size": 2453329,
+      "sha256": "4b0bd1f0cfb25e61b9103c35f27395530ff5b4c0d2513a00fd745849e85ea52c"
+    },
+    {
+      "name": "stream_decompress_seed_corpus.zip",
+      "size": 14873750,
+      "sha256": "7434eba13e322a2a9b504ddb57217cf3568d360df309e3c9003956bd449e1de8"
+    }
+  ]
+}
