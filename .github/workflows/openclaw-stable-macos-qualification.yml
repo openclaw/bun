@@ -1,0 +1,56 @@
+name: Stable release macOS qualification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  darwin-x64:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: controller
+          persist-credentials: false
+          sparse-checkout: scripts/openclaw-ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b6d0fafcd1b6f59d275625cb7ab4ed00b81acf5b
+          path: source
+          persist-credentials: false
+      - uses: ./source/.github/actions/setup-bun
+        with:
+          bun-version: "1.4.4"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: "26.12.1"
+      - name: Install frozen dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "1"
+        run: |
+          (cd source && bun install --frozen-lockfile)
+          (cd source/test && bun install --frozen-lockfile)
+      - name: Admit exact retained binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 controller/scripts/openclaw-ci/pr224-tls-threeway.py prepare --out results
+      - name: Run nine rotated triplets
+        run: |
+          /usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network-outbound (remote ip)) (allow network-outbound (remote ip "localhost:*"))' python3 controller/scripts/openclaw-ci/pr224-tls-threeway.py run --source source --out results
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: pr224-darwin-x64-threeway
+          path: |
+            results/receipt.json
+            results/inputs.json
+            results/inputs/*/metadata.json
+            results/control/
+            results/diagnostic/
+            results/diagnostic.patch
+          retention-days: 30
+          if-no-files-found: error
