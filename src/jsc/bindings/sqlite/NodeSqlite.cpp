@@ -18,8 +18,8 @@
 // — so use this deterministic constant instead. The static_assert on the
 // !LAZY branch below fails the Linux/Windows build if it drifts from
 // sqlite3_local.h.
-#define BUN_SQLITE_BUNDLED_VERSION "3.53.4"
-#define BUN_SQLITE_BUNDLED_VERSION_NUMBER 3053004
+#define BUN_SQLITE_BUNDLED_VERSION "3.54.1"
+#define BUN_SQLITE_BUNDLED_VERSION_NUMBER 3054001
 
 #if LAZY_LOAD_SQLITE
 #include "lazy_sqlite3.h"
@@ -802,7 +802,6 @@ void JSDatabaseSync::sweepOrphanedSessions()
 
 bool JSDatabaseSync::open(JSGlobalObject* globalObject, ThrowScope& scope)
 {
-    auto& vm = getVM(globalObject);
     // m_deferredClose: close() from inside a UDF/authorizer stashed the old
     // handle and its close_v2 runs when the outermost BusyScope unwinds.
     // Opening now would orphan that handle (a second close overwrites the
