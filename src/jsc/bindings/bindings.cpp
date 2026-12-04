@@ -4885,6 +4885,19 @@ extern "C" bool JSC__JSValue__deleteProperty(JSC::EncodedJSValue target, JSC::JS
     return result;
 }
 
+extern "C" bool JSC__JSValue__isModuleNamespace(JSC::EncodedJSValue encodedValue)
+{
+    JSValue value = JSValue::decode(encodedValue);
+    if (!value.isCell())
+        return false;
+    auto* cell = value.asCell();
+#if ENABLE(AOT)
+    if (cell->vm().hasCompiledCode() && JSC::AOT::isModuleNamespace(cell))
+        return true;
+#endif
+    return cell->type() == ModuleNamespaceObjectType;
+}
+
 extern "C" bool JSC__JSValue__isCompiledGenerator(JSC::EncodedJSValue encodedValue)
 {
 #if ENABLE(AOT)

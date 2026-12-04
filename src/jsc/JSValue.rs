@@ -273,6 +273,12 @@ impl JSValue {
     pub fn is_object(self) -> bool {
         self.is_cell() && self.js_type().is_object()
     }
+    pub fn is_module_namespace(self) -> bool {
+        unsafe extern "C" {
+            safe fn JSC__JSValue__isModuleNamespace(this: JSValue) -> bool;
+        }
+        JSC__JSValue__isModuleNamespace(self)
+    }
     #[inline]
     pub fn is_array(self) -> bool {
         self.is_cell() && self.js_type().is_array()

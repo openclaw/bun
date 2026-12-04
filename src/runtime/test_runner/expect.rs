@@ -1545,8 +1545,12 @@ impl Expect {
             while let Some((matcher_name, matcher_fn)) = iter.next()? {
 
                 if !matcher_fn.js_type().is_function() {
-                    // `import * as matchers` from a CommonJS package adds these two keys.
-                    if matcher_name.eq_ascii(b"default") || matcher_name.eq_ascii(b"__esModule") {
+                    // CommonJS namespaces carry metadata that is not a matcher.
+                    if matcher_name.eq_ascii(b"default")
+                        || matcher_name.eq_ascii(b"__esModule")
+                        || (matcher_name.eq_ascii(b"module.exports")
+                            && matchers.to_js().is_module_namespace())
+                    {
                         continue;
                     }
                     let type_name = if matcher_fn.is_null() {

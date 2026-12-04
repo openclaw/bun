@@ -21,6 +21,14 @@ const forms = {
     "matchers.mjs": `export function ${matcher}\nexport function ${other}\n`,
     "main.test.mjs": `import { expect, test } from "bun:test";\nimport * as matchers from "./matchers.mjs";\nexpect.extend(matchers);\n${uses}`,
   },
+  "a namespace object with module.exports metadata": {
+    "matchers.mjs": `const marker = {}; export { marker as "module.exports" };\nexport function ${matcher}\nexport function ${other}\n`,
+    "main.test.mjs": `import { expect, test } from "bun:test";\nimport { isModuleNamespaceObject } from "node:util/types";\nimport * as matchers from "./matchers.mjs";\nexpect(isModuleNamespaceObject(matchers)).toBe(true);\nexpect.extend(matchers);\nexpect(() => expect.extend({ "module.exports": {} })).toThrow('expect.extend: \u0060module.exports\u0060 is not a valid matcher. Must be a function, is "object"');\n${uses}`,
+  },
+  "a CommonJS namespace object": {
+    "matchers.cjs": `exports.toBeInteger = function(actual) { return { pass: actual === 1, message: () => "mine" }; };\nexports.toBeOne = exports.toBeInteger;\n`,
+    "main.test.mjs": `import { expect, test } from "bun:test";\nimport * as matchers from "./matchers.cjs";\nexpect.extend(matchers);\n${uses}`,
+  },
 };
 
 for (const [name, files] of Object.entries(forms)) {

@@ -889,6 +889,9 @@ describe.skipIf(!isBun)("passing a module namespace to expect.extend()", () => {
         `expect.extend: \`${name}\` is not a valid matcher. Must be a function, is "object"`,
       );
     }
+    expect(() => expect.extend({ [Symbol.toStringTag]: "Module", "module.exports": {} })).toThrow(
+      'expect.extend: `module.exports` is not a valid matcher. Must be a function, is "object"',
+    );
   });
 
   test("import * as matchers from a CommonJS module", async () => {
@@ -911,10 +914,15 @@ describe.skipIf(!isBun)("passing a module namespace to expect.extend()", () => {
           expect(2).toBeEven();
           expect(2).not.toBeOdd();
         });
-        test("a function named default is a matcher", () => {
-          expect.extend({ default: actual => ({ pass: actual === 1 }) });
+        test("functions named like namespace metadata are matchers", () => {
+          expect.extend({
+            default: actual => ({ pass: actual === 1 }),
+            "module.exports": actual => ({ pass: actual === 2 }),
+          });
           expect(1).default();
           expect(2).not.default();
+          expect(2)["module.exports"]();
+          expect(1).not["module.exports"]();
         });
       `,
     });
@@ -930,7 +938,11 @@ describe.skipIf(!isBun)("passing a module namespace to expect.extend()", () => {
       stdout: stdout.split("\n").slice(1),
       stderr: stderr.split("\n").filter(line => /^ \d+ \w+$/.test(line)),
     }).toEqual({
-      stdout: ["default: object, toBeEven: function", "default: object, toBeOdd: function", ""],
+      stdout: [
+        "default: object, module.exports: object, toBeEven: function",
+        "__esModule: boolean, default: object, module.exports: object, toBeOdd: function",
+        "",
+      ],
       stderr: [" 2 pass", " 0 fail"],
     });
     expect(exitCode).toBe(0);
