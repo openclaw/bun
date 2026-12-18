@@ -477,7 +477,7 @@ export function qualifyRuntime(
   if (tls) {
     validateTLSQualification([t.name]);
     const node = Bun.which("node");
-    if (!node) throw new Error("TLS qualification requires Node.js 26.12.1 on PATH");
+    if (!node) throw new Error("TLS qualification requires Node.js 26.15.1 on PATH");
     const reference = JSON.parse(
       run(
         [
@@ -493,14 +493,14 @@ export function qualifyRuntime(
     );
     if (
       reference.name !== "node" ||
-      reference.version !== "26.12.1" ||
+      reference.version !== "26.15.1" ||
       reference.bun !== null ||
       reference.platform !== (t.os === "windows" ? "win32" : t.os) ||
       reference.arch !== t.arch ||
       realpathSync(reference.exe) !== realpathSync(node)
     ) {
       throw new Error(
-        "TLS qualification requires genuine Node.js 26.12.1 for the artifact's platform and architecture",
+        "TLS qualification requires genuine Node.js 26.15.1 for the artifact's platform and architecture",
       );
     }
   }
