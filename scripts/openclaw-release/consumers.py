@@ -16,7 +16,7 @@ from pathlib import Path
 
 CONSUMERS = {
     "openclaw": ("7c26e8cccd19b74c3443fb3f0ed6fbf9d7d410a3", "24.22.1"),
-    "birdclaw": ("59c9ee27f39238654efc93ff7862b27ad474c044", "26.12.1"),
+    "birdclaw": ("59c9ee27f39238654efc93ff7862b27ad474c044", "26.15.1"),
 }
 
 

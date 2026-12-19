@@ -303,7 +303,7 @@ async function serverWithSession() {
 export async function session() {
   const { server, port, session, connected } = await serverWithSession();
   const host = "127.0.0.1";
-  const sessionEnvelopePrefix = "\0nodejs:tls:session:1\0";
+  const sessionEnvelopePrefixes = [Buffer.from("\0nodejs:tls:session:1\0"), Buffer.from("\0nodejs:tls:session:2\0")];
   // Node 24.17+/26.3.1+ binds the saved session to this same host identity.
   const options = { host, session, rejectUnauthorized: false };
   // The listener is attached in the turn that makes the socket: a wrap starts its handshake at once.
@@ -320,7 +320,7 @@ export async function session() {
   try {
     return {
       nodeVersion: process.versions.bun ? null : process.version,
-      boundSession: session.subarray(0, sessionEnvelopePrefix.length).equals(Buffer.from(sessionEnvelopePrefix)),
+      boundSession: sessionEnvelopePrefixes.some(prefix => session.subarray(0, prefix.length).equals(prefix)),
       "tls.connect({ port, session })": await reused(tls.connect({ port, host, ...options }), "secureConnect"),
       "tls.connect({ socket, session })": await reused(
         tls.connect({ socket: await connected(), ...options }),

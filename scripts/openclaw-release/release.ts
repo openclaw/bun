@@ -477,7 +477,7 @@ export function qualifyRuntime(
   if (tls) {
     validateTLSQualification([t.name]);
     const node = Bun.which("node");
-    if (!node) throw new Error("TLS qualification requires Node.js 26.12.1 on PATH");
+    if (!node) throw new Error("TLS qualification requires Node.js 26.15.1 on PATH");
     const reference = JSON.parse(
       run(
         [
@@ -493,14 +493,14 @@ export function qualifyRuntime(
     );
     if (
       reference.name !== "node" ||
-      reference.version !== "26.12.1" ||
+      reference.version !== "26.15.1" ||
       reference.bun !== null ||
       reference.platform !== (t.os === "windows" ? "win32" : t.os) ||
       reference.arch !== t.arch ||
       realpathSync(reference.exe) !== realpathSync(node)
     ) {
       throw new Error(
-        "TLS qualification requires genuine Node.js 26.12.1 for the artifact's platform and architecture",
+        "TLS qualification requires genuine Node.js 26.15.1 for the artifact's platform and architecture",
       );
     }
   }
@@ -619,7 +619,12 @@ export function smoke(
   const t = targets[name];
   const dir = mkdtempSync(join(tmpdir(), "openclaw-smoke-"));
   try {
-    run(["unzip", "-q", zipPath, "-d", dir], {});
+    if (process.platform === "win32") {
+      const script = join(import.meta.dir, "extract-windows.ps1");
+      run(["pwsh", "-NoProfile", "-File", script, zipPath, dir], {});
+    } else {
+      run(["unzip", "-q", zipPath, "-d", dir], {});
+    }
     const exe = join(dir, t.triplet, t.exe);
     const facts = JSON.parse(
       run(

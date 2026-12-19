@@ -59,7 +59,7 @@ runs all six native platforms; musl containers are rejected because their Node.j
 reference runtime is not qualified.
 
 Each smoke job checks out the exact source commit, verifies genuine Node.js
-26.12.1 for its platform and architecture, and runs the six files with the
+26.15.1 for its platform and architecture, and runs the six files with the
 artifact's executable and the checked-in test configuration. No dependency
 installation is added; the six TLS files keep their checked-in timeouts. Each file must execute passing
 cases with no failures; declared platform and Debug/ASAN-only skips remain

@@ -390,7 +390,7 @@ jobs:
         if: needs.plan.outputs.qualify-tls == 'true'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
       - name: Smoke test
         timeout-minutes: ${{ needs.plan.outputs.qualify-tls == 'true' && 20 || 15 }}
         shell: bash
@@ -403,7 +403,11 @@ jobs:
           QUALIFY_TLS: ${{ needs.plan.outputs.qualify-tls }}
         run: |
           # The release's own executable runs the checks, so the runner needs no other Bun.
-          unzip -q "dist/$TRIPLET.zip" -d unpacked
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File pipeline/scripts/openclaw-release/extract-windows.ps1 "dist/$TRIPLET.zip" unpacked
+          else
+            unzip -q "dist/$TRIPLET.zip" -d unpacked
+          fi
           exe="unpacked/$TRIPLET/bun"
           [ -f "$exe.exe" ] && exe="$exe.exe"
           smoke=("$exe" pipeline/scripts/openclaw-release/release.ts smoke --zip "dist/$TRIPLET.zip" --target "$TARGET" --commit "$COMMIT" --webkit "$WEBKIT" --source source --out qualification-results)
@@ -455,7 +459,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: ${{ matrix.artifact }}
@@ -556,7 +560,7 @@ jobs:
             node: "24.22.1"
           - consumer: birdclaw
             commit: 59c9ee27f39238654efc93ff7862b27ad474c044
-            node: "26.12.1"
+            node: "26.15.1"
     steps:
       - name: Checkout pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

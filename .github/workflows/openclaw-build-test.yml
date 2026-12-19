@@ -979,7 +979,7 @@ jobs:
         if: inputs.diagnostic != 'shipping-layout-linux-x64'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: "26.12.1"
+          node-version: "26.15.1"
       - name: Replay qualification or inspect the linked layout
         run: bun scripts/openclaw-ci/shipping-diagnostics.ts
       - name: Upload replay evidence

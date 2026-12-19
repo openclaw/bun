@@ -57,7 +57,7 @@ test("TLS qualification is opt-in for native untagged dry runs", () => {
   expect(workflow).toContain("qualify-tls:\n        description:");
   expect(workflow).toContain("smoke+=(--qualify-tls)");
   expect(workflow).toContain("ref: ${{ needs.plan.outputs.commit }}");
-  expect(workflow).toContain('node-version: "26.12.1"');
+  expect(workflow).toContain('node-version: "26.15.1"');
 });
 
 test("qualification reports require executed passing cases and preserve declared skips", () => {
