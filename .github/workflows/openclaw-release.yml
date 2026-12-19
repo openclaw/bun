@@ -403,7 +403,11 @@ jobs:
           QUALIFY_TLS: ${{ needs.plan.outputs.qualify-tls }}
         run: |
           # The release's own executable runs the checks, so the runner needs no other Bun.
-          unzip -q "dist/$TRIPLET.zip" -d unpacked
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -File pipeline/scripts/openclaw-release/extract-windows.ps1 "dist/$TRIPLET.zip" unpacked
+          else
+            unzip -q "dist/$TRIPLET.zip" -d unpacked
+          fi
           exe="unpacked/$TRIPLET/bun"
           [ -f "$exe.exe" ] && exe="$exe.exe"
           smoke=("$exe" pipeline/scripts/openclaw-release/release.ts smoke --zip "dist/$TRIPLET.zip" --target "$TARGET" --commit "$COMMIT" --webkit "$WEBKIT" --source source --out qualification-results)
