@@ -1199,7 +1199,7 @@ describe.concurrent(() => {
     });
 
     let [out, exited] = await Promise.all([new Response(subprocess.stdout).text(), subprocess.exited]);
-    expect(out.trim()).toEqual(bunEnv.BUN_TEST_NODE_VERSION ?? "v26.12.1");
+    expect(out.trim()).toEqual(bunEnv.BUN_TEST_NODE_VERSION ?? "v26.15.1");
     expect(exited).toBe(0);
   });
 
@@ -3470,8 +3470,8 @@ it.each(["stdin", "stdout", "stderr"])("%s stream accessor should handle excepti
 });
 
 it("process.versions", () => {
-  expect(process.versions.node).toEqual("26.12.1");
-  expect(process.versions.v8).toEqual("14.6.202.34-node.40");
+  expect(process.versions.node).toEqual("26.15.1");
+  expect(process.versions.v8).toEqual("14.6.202.34-node.59");
   expect(process.versions.napi).toEqual("10");
   expect(process.versions.modules).toEqual("147");
 });
