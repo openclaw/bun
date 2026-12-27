@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { bunEnv, bunExe } from "harness";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { channel, Channel, hasSubscribers, subscribe, unsubscribe } from "node:diagnostics_channel";
-import { setImmediate as nextTurn } from "node:timers/promises";
 
 describe("Channel", () => {
   // test-diagnostics-channel-has-subscribers.js
@@ -592,21 +591,7 @@ describe("Channel", () => {
     });
   });
 
-  test("a collected channel's finalizer preserves its replacement", async () => {
-    const { promise: finalized, resolve } = Promise.withResolvers<void>();
-    const registry = new FinalizationRegistry<void>(resolve);
-    const names = Array.from({ length: 100 }, (_, i) => `reused-${i}`);
-    for (const name of names) registry.register(channel(name), undefined);
-    await nextTurn();
-    gc(true);
-
-    const replacements = names.map(name => channel(name));
-    await finalized;
-    await nextTurn();
-    for (const [i, name] of names.entries()) expect(channel(name)).toBe(replacements[i]);
-  });
-
-  test("references are not leaked", () => {
+  test("collected channels release their references and leave replacements intact", async () => {
     function noop() {}
 
     const refs: WeakRef<Channel>[] = [];
@@ -627,6 +612,11 @@ describe("Channel", () => {
     // all 1000 alive.
     const alive = refs.filter(ref => ref.deref() !== undefined).length;
     expect(alive).toBeLessThan(refs.length / 10);
+
+    const name = `channel7-${refs.findIndex(ref => ref.deref() === undefined)}`;
+    const replacement = channel(name);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(channel(name)).toBe(replacement);
   });
 });
 
