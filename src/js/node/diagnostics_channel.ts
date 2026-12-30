@@ -50,8 +50,8 @@ class WeakReference<T extends WeakKey> extends WeakRef<T> {
 // Can't delete when weakref count reaches 0 as it could increment again.
 // Only GC can be used as a valid time to clean up the channels map.
 class WeakRefMap extends SafeMap {
-  #finalizers = new SafeFinalizationRegistry(key => {
-    this.delete(key);
+  #finalizers = new SafeFinalizationRegistry<ChannelName>(key => {
+    if (this.get(key) === undefined) this.delete(key);
   });
 
   set(key: ChannelName, value: AnyChannel) {

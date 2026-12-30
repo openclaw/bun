@@ -591,7 +591,7 @@ describe("Channel", () => {
     });
   });
 
-  test("references are not leaked", () => {
+  test("collected channels release their references and leave replacements intact", async () => {
     function noop() {}
 
     const refs: WeakRef<Channel>[] = [];
@@ -612,6 +612,11 @@ describe("Channel", () => {
     // all 1000 alive.
     const alive = refs.filter(ref => ref.deref() !== undefined).length;
     expect(alive).toBeLessThan(refs.length / 10);
+
+    const name = `channel7-${refs.findIndex(ref => ref.deref() === undefined)}`;
+    const replacement = channel(name);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(channel(name)).toBe(replacement);
   });
 });
 
